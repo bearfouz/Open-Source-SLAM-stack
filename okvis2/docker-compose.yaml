@@ -1,0 +1,48 @@
+services:
+  okvis2:
+    build:
+      context: .
+      args:
+        ARCHITECTURE: amd64
+        ROS_DISTRO: humble
+    image: okvis2:humble
+    container_name: okvis2
+
+    # Same network stack as the host, so DDS discovery (UDP multicast)
+    # and the UDP data traffic reach nodes outside the container.
+    network_mode: host
+
+    # Do NOT use `ipc: host`. With the default (private) IPC namespace the
+    # container has its own /dev/shm, so shared memory can't be used
+    # between this container and anything else.
+
+    environment:
+      # Must match the host's values
+      - ROS_LOCALHOST_ONLY=0
+      # Force UDP-only transport (no shared memory) so data actually flows
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds_udp_only.xml
+      # GUI (rviz2 / OpenCV windows)
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+
+    privileged: true
+
+    volumes:
+      - ./fastdds_udp_only.xml:/config/fastdds_udp_only.xml:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./data:/data            # bags, configs, trajectory output
+      - /dev:/dev
+      - /run/udev:/run/udev:ro
+      
+    device_cgroup_rules:
+      - 'c 81:* rmw'                 # video4linux devices
+      - 'c 189:* rmw'                # USB devices
+
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "source /opt/ros/humble/setup.bash &&
+               source /Open-Source-SLAM-stack/install/setup.bash &&
+               exec bash"
