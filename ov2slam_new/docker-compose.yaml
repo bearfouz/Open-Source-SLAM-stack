@@ -1,0 +1,36 @@
+services:
+  ov2slam:
+    build:
+      context: .
+    image: ros:ov2slam
+    container_name: ov2slam-new
+
+    # Share the host network so ROS 1 nodes in the container and on the host
+    # can reach the same roscore and exchange topics
+    network_mode: host
+
+    environment:
+      - ROS_MASTER_URI=${ROS_MASTER_URI:-http://localhost:11311}
+      # GUI (rviz / OpenCV windows)
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      
+    privileged: true
+
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /sys:/sys
+      - ./data:/data         # rosbags, configs, trajectory outputs
+      - /dev:/dev
+      - /run/udev:/run/udev:ro
+
+    device_cgroup_rules:
+      - 'c 81:* rmw'                 # video4linux devices
+      - 'c 189:* rmw'                # USB devices
+    
+    stdin_open: true
+    tty: true
+
+    # /ros_entrypoint.sh already sources ROS and /root/catkin_ws/devel
+    # (the Dockerfile's sed line adds it), so a plain shell is enough
+    command: bash
